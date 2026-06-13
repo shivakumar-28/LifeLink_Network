@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-primary-50: #fef2f2;
+  --color-primary-100: #fee2e2;
+  --color-primary-200: #fecaca;
+  --color-primary-300: #fca5a5;
+  --color-primary-400: #f87171;
+  --color-primary-500: #ef4444;
+  --color-primary-600: #dc2626;
+  --color-primary-700: #b91c1c;
+  --color-primary-800: #991b1b;
+  --color-primary-900: #7f1d1d;
+  --color-organ: #8b5cf6;
+  --color-donor: #22c55e;
+  --color-emergency: #f97316;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  * {
+    @apply border-gray-200 dark:border-gray-800;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100;
+    font-family: var(--font-sans);
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-white/70 backdrop-blur-xl border border-white/20 shadow-xl dark:bg-gray-900/70 dark:border-gray-700/30;
+  }
+  .glass-red {
+    @apply bg-gradient-to-br from-red-500/10 to-red-600/5 backdrop-blur-xl border border-red-200/30 dark:border-red-900/30;
+  }
+  .gradient-hero {
+    background: linear-gradient(135deg, #ffffff 0%, #fef2f2 40%, #fee2e2 100%);
+  }
+  .dark .gradient-hero {
+    background: linear-gradient(135deg, #030712 0%, #1f0a0a 40%, #450a0a 100%);
+  }
+  .gradient-primary {
+    @apply bg-gradient-to-r from-red-600 via-red-500 to-rose-500;
+  }
+  .text-gradient {
+    @apply bg-gradient-to-r from-red-600 to-rose-500 bg-clip-text text-transparent;
+  }
+  .glow-red {
+    box-shadow: 0 0 60px -12px rgba(239, 68, 68, 0.4);
+  }
+  .requests-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(239, 68, 68, 0.35) transparent;
+  }
+  .requests-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+  .requests-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .requests-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(239, 68, 68, 0.3);
+    border-radius: 9999px;
+  }
+  .requests-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(239, 68, 68, 0.5);
+  }
+  .dark .requests-scrollbar {
+    scrollbar-color: rgba(248, 113, 113, 0.35) transparent;
+  }
+  .dark .requests-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(248, 113, 113, 0.35);
+  }
+}
