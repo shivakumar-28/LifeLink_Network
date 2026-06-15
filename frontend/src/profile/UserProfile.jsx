@@ -48,12 +48,19 @@ export function UserProfile() {
 
   useEffect(() => {
   axios
-    .get("http://127.0.0.1:8000/api/donors/3/")
+    .get("http://127.0.0.1:8000/api/donors/me/", {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("lifelink_access_token")}`
+      }
+    })
     .then((res) => {
       console.log("Donor Profile:", res.data)
       setDonorData(res.data)
     })
-    .catch((err) => console.error(err))
+    .catch((err) => {
+      console.error("Error fetching donor profile:", err)
+      setDonorData(null)
+    })
   }, [])
 
   if (!donorData) {

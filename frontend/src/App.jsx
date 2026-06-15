@@ -3,6 +3,7 @@ import { ThemeProvider } from '@/hooks/useTheme.jsx'
 import { AuthProvider } from '@/hooks/useAuth'
 import { RequestsProvider } from '@/hooks/useRequests'
 import { GlobalAuthModals } from '@/components/AppProviders'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { MainLayout } from '@/layouts/MainLayout'
 import { LandingPage } from '@/pages/LandingPage'
 import { EmergencyRequest } from '@/pages/EmergencyRequest'
@@ -28,8 +29,8 @@ function App() {
             <Route path="/map" element={<NearbyDonorsMap />} />
             <Route path="/ai-match" element={<AIMatchDashboard />} />
             <Route path="/hospital" element={<HospitalPortal />} />
-            <Route path="/dashboard" element={<DonorDashboard />} />
-            <Route path="/profile" element={<UserProfile />} />
+            <Route path="/dashboard" element={<ProtectedRoute><DonorDashboard /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
             </Route>
           </Routes>
           </BrowserRouter>

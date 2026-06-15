@@ -1,15 +1,15 @@
 from django.db import models
-# from django.conf import settings
+from django.conf import settings
 
 
 class Donor(models.Model):
 
-    # user = models.OneToOneField(
-    # settings.AUTH_USER_MODEL,
-    # on_delete=models.CASCADE,
-    # null=True,
-    # blank=True
-    # )
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True
+    )
 
     BLOOD_GROUPS = [
         ('A+', 'A+'),

@@ -7,12 +7,38 @@ import { Input } from '@/components/ui/Input'
 import { useAuth } from '@/hooks/useAuth'
 import { cn } from '@/utils/cn'
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function validateSignInForm({ email, password }) {
+  const errors = {}
+  if (!email?.trim()) {
+    errors.email = 'Email is required.'
+  } else if (!EMAIL_REGEX.test(email.trim())) {
+    errors.email = 'Please enter a valid email address.'
+  }
+  if (!password?.trim()) {
+    errors.password = 'Password is required.'
+  } else if (password.length < 6) {
+    errors.password = 'Password must be at least 6 characters.'
+  }
+  return errors
+}
+
+function validateSignUpForm({ name, email, password }) {
+  const errors = validateSignInForm({ email, password })
+  if (!name?.trim()) {
+    errors.name = 'Full name is required.'
+  }
+  return errors
+}
+
 export function AuthModal() {
   const navigate = useNavigate()
   const { authModal, closeAuth, openAuth, signIn, signUp } = useAuth()
   const { open, mode, redirect, intent, message } = authModal
 
   const [formError, setFormError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [signInForm, setSignInForm] = useState({ email: '', password: '' })
   const [signUpForm, setSignUpForm] = useState({ name: '', email: '', password: '' })
@@ -20,13 +46,14 @@ export function AuthModal() {
   useEffect(() => {
     if (!open) {
       setFormError('')
+      setFieldErrors({})
       setLoading(false)
     }
   }, [open])
 
   const handleSignInSuccess = () => {
     closeAuth()
-    const destination = redirect || '/'
+    const destination = redirect || '/dashboard'
     navigate(
       destination,
       intent === 'donor' ? { state: { openDonorRegistration: true } } : undefined
@@ -37,7 +64,14 @@ export function AuthModal() {
     e.preventDefault()
     setLoading(true)
     setFormError('')
-    const result = signIn(signInForm)
+    const errors = validateSignInForm(signInForm)
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      setLoading(false)
+      return
+    }
+
+    const result = await signIn(signInForm)
     setLoading(false)
     if (!result.success) {
       setFormError(result.error)
@@ -50,7 +84,14 @@ export function AuthModal() {
     e.preventDefault()
     setLoading(true)
     setFormError('')
-    const result = signUp(signUpForm)
+    const errors = validateSignUpForm(signUpForm)
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      setLoading(false)
+      return
+    }
+
+    const result = await signUp(signUpForm)
     setLoading(false)
     if (!result.success) {
       setFormError(result.error)
@@ -61,9 +102,14 @@ export function AuthModal() {
     openAuth('signin', {
       redirect,
       intent,
-      message: 'Account created successfully. Please sign in.',
+      message: result.message || 'Account created successfully. Please sign in.',
     })
   }
+
+  const renderFieldError = (field) =>
+    fieldErrors[field] ? (
+      <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors[field]}</p>
+    ) : null
 
   if (!open) return null
 
@@ -116,6 +162,7 @@ export function AuthModal() {
                   type="button"
                   onClick={() => {
                     setFormError('')
+                    setFieldErrors({})
                     openAuth(tab, { redirect, intent })
                   }}
                   className={cn(
@@ -154,9 +201,11 @@ export function AuthModal() {
                       placeholder="you@email.com"
                       value={signInForm.email}
                       onChange={(e) => setSignInForm((f) => ({ ...f, email: e.target.value }))}
+                      disabled={loading}
                       required
                     />
                   </div>
+                  {renderFieldError('email')}
                 </div>
                 <div>
                   <label className="text-xs font-semibold mb-1.5 block">Password</label>
@@ -168,9 +217,11 @@ export function AuthModal() {
                       placeholder="••••••••"
                       value={signInForm.password}
                       onChange={(e) => setSignInForm((f) => ({ ...f, password: e.target.value }))}
+                      disabled={loading}
                       required
                     />
                   </div>
+                  {renderFieldError('password')}
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? 'Signing in...' : 'Sign In'}
@@ -187,9 +238,11 @@ export function AuthModal() {
                       placeholder="Your name"
                       value={signUpForm.name}
                       onChange={(e) => setSignUpForm((f) => ({ ...f, name: e.target.value }))}
+                      disabled={loading}
                       required
                     />
                   </div>
+                  {renderFieldError('name')}
                 </div>
                 <div>
                   <label className="text-xs font-semibold mb-1.5 block">Email</label>
@@ -201,9 +254,11 @@ export function AuthModal() {
                       placeholder="you@email.com"
                       value={signUpForm.email}
                       onChange={(e) => setSignUpForm((f) => ({ ...f, email: e.target.value }))}
+                      disabled={loading}
                       required
                     />
                   </div>
+                  {renderFieldError('email')}
                 </div>
                 <div>
                   <label className="text-xs font-semibold mb-1.5 block">Password</label>
@@ -215,9 +270,11 @@ export function AuthModal() {
                       placeholder="Min. 6 characters"
                       value={signUpForm.password}
                       onChange={(e) => setSignUpForm((f) => ({ ...f, password: e.target.value }))}
+                      disabled={loading}
                       required
                     />
                   </div>
+                  {renderFieldError('password')}
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? 'Creating account...' : 'Sign Up'}

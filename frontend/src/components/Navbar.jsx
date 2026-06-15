@@ -18,6 +18,7 @@ import {
   Inbox,
   Droplets,
   Sparkles,
+  LogOut,
   User,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -45,13 +46,19 @@ export function Navbar() {
   const location = useLocation()
   const navigate = useNavigate()
   const { notifications, unreadCount, unreadNotifCount, openNotification } = useRequests()
-  const { isAuthenticated, openAuth, openDonorRegistration } = useAuth()
+  const { isAuthenticated, openAuth, openDonorRegistration, signOut } = useAuth()
 
   const handleNotificationClick = (notif) => {
     openNotification(notif.requestId)
     setNotifOpen(false)
     setOpen(false)
     navigate(`/requests?id=${notif.requestId}`)
+  }
+
+  const handleSignOut = async () => {
+    setOpen(false)
+    await signOut()
+    navigate('/')
   }
 
   return (
@@ -263,6 +270,14 @@ export function Navbar() {
                     <User className="h-4 w-4" />
                     {t('profile')}
                   </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign Out
+                  </button>
                 </>
               ) : (
                 <div className="flex flex-col gap-2 pt-2 sm:hidden">

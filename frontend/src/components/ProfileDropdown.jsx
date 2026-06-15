@@ -18,6 +18,7 @@ export function ProfileDropdown({ onOpenDonorRegistration }) {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const rootRef = useRef(null)
 
   useEffect(() => {
@@ -32,10 +33,15 @@ export function ProfileDropdown({ onOpenDonorRegistration }) {
 
   const donorRegistered = user.donorProfile?.registered
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     setOpen(false)
-    signOut()
-    navigate('/')
+    setSigningOut(true)
+    try {
+      await signOut()
+      navigate('/')
+    } finally {
+      setSigningOut(false)
+    }
   }
 
   return (
@@ -109,10 +115,11 @@ export function ProfileDropdown({ onOpenDonorRegistration }) {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                disabled={signingOut}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-60"
               >
                 <LogOut className="h-4 w-4" />
-                Sign Out
+                {signingOut ? 'Signing out...' : 'Sign Out'}
               </button>
             </div>
           </motion.div>

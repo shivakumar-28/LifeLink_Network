@@ -1,8 +1,17 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { userProfile as defaultProfile } from '@/data/mockData'
-
-const AUTH_STORAGE_KEY = 'lifelink_auth'
-const ACCOUNTS_STORAGE_KEY = 'lifelink_accounts'
+import {
+  AUTH_STORAGE_KEY,
+  clearTokens,
+  fetchCurrentUser,
+  getAccessToken,
+  getRefreshToken,
+  loginUser,
+  logoutUser,
+  registerUser,
+  setAuthFailureHandler,
+  setTokens,
+} from '@/api/authApi'
 
 const DEFAULT_DONOR_PROFILE = {
   registered: false,
@@ -17,6 +26,8 @@ const DEFAULT_DONOR_PROFILE = {
   dateOfBirth: '',
   verifiedAge: null,
 }
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function getInitials(name) {
   return name
@@ -37,31 +48,38 @@ function loadStoredAuth() {
   }
 }
 
-function loadAccounts() {
-  try {
-    const raw = localStorage.getItem(ACCOUNTS_STORAGE_KEY)
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
+function buildAppUser(apiUser, existingUser = null) {
+  const name = apiUser?.name || existingUser?.name || defaultProfile.name
+  const email = apiUser?.email || existingUser?.email || defaultProfile.email
 
-function saveAccount(email, account) {
-  const accounts = loadAccounts()
-  accounts[email.trim().toLowerCase()] = account
-  localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts))
-}
-
-function buildDemoUser(overrides = {}) {
-  const name = overrides.name || defaultProfile.name
   return {
     ...defaultProfile,
-    ...overrides,
+    ...existingUser,
+    id: apiUser?.id ?? existingUser?.id,
     name,
     initials: getInitials(name),
-    email: overrides.email || defaultProfile.email,
-    donorProfile: { ...DEFAULT_DONOR_PROFILE, ...overrides.donorProfile },
+    email,
+    memberSince: apiUser?.member_since || existingUser?.memberSince || new Date().toISOString().slice(0, 7),
+    donationScore: existingUser?.donationScore ?? 0,
+    livesSaved: existingUser?.livesSaved ?? 0,
+    heroRank: existingUser?.heroRank ?? 999,
+    totalDonations: existingUser?.totalDonations ?? 0,
+    organDonor: existingUser?.organDonor ?? false,
+    emergencyReady: existingUser?.emergencyReady ?? false,
+    donorProfile: { ...DEFAULT_DONOR_PROFILE, ...existingUser?.donorProfile },
   }
+}
+
+function validateEmail(email) {
+  if (!email?.trim()) return 'Email is required.'
+  if (!EMAIL_REGEX.test(email.trim())) return 'Please enter a valid email address.'
+  return null
+}
+
+function validatePassword(password) {
+  if (!password?.trim()) return 'Password is required.'
+  if (password.length < 6) return 'Password must be at least 6 characters.'
+  return null
 }
 
 const AuthContext = createContext(null)
@@ -71,6 +89,7 @@ export function AuthProvider({ children }) {
     const stored = loadStoredAuth()
     return stored?.user ?? null
   })
+  const [isInitializing, setIsInitializing] = useState(true)
   const [authModal, setAuthModal] = useState({
     open: false,
     mode: 'signin',
@@ -87,6 +106,26 @@ export function AuthProvider({ children }) {
       localStorage.removeItem(AUTH_STORAGE_KEY)
     }
   }, [])
+
+  const clearSession = useCallback(() => {
+    setUser(null)
+    persist(null)
+    clearTokens()
+  }, [persist])
+
+  const establishSession = useCallback(
+    (apiUser, tokens) => {
+      setTokens(tokens)
+      const stored = loadStoredAuth()
+      const existingUser =
+        stored?.user?.email?.toLowerCase() === apiUser.email?.toLowerCase() ? stored.user : null
+      const nextUser = buildAppUser(apiUser, existingUser)
+      setUser(nextUser)
+      persist(nextUser)
+      return nextUser
+    },
+    [persist]
+  )
 
   const openAuth = useCallback((mode = 'signin', options = {}) => {
     setAuthModal((prev) => ({
@@ -110,103 +149,135 @@ export function AuthProvider({ children }) {
     setDonorModalOpen(false)
   }, [])
 
-  const signIn = useCallback(({ email, password }) => {
-    if (!email?.trim() || !password?.trim()) {
-      return { success: false, error: 'Email and password are required.' }
-    }
-    const normalizedEmail = email.trim().toLowerCase()
-    const accounts = loadAccounts()
-    const account = accounts[normalizedEmail]
-    if (!account) {
-      return { success: false, error: 'No account found. Please sign up first.' }
-    }
-    if (account.password !== password) {
-      return { success: false, error: 'Invalid email or password.' }
-    }
-    const stored = loadStoredAuth()
-    const sessionUser = stored?.user
-    const nextUser =
-      sessionUser?.email?.toLowerCase() === normalizedEmail
-        ? { ...account.profile, ...sessionUser, email: account.profile.email }
-        : account.profile
-    setUser(nextUser)
-    persist(nextUser)
-    return { success: true, user: nextUser }
-  }, [persist])
+  const signIn = useCallback(
+    async ({ email, password }) => {
+      const emailError = validateEmail(email)
+      if (emailError) return { success: false, error: emailError }
 
-  const signUp = useCallback(({ name, email, password }) => {
-    if (!name?.trim() || !email?.trim() || !password?.trim()) {
-      return { success: false, error: 'All fields are required.' }
+      const passwordError = validatePassword(password)
+      if (passwordError) return { success: false, error: passwordError }
+
+      const result = await loginUser({ email: email.trim(), password })
+      if (!result.success) {
+        if (result.status === 401) {
+          return { success: false, error: 'Invalid email or password.' }
+        }
+        return { success: false, error: result.error }
+      }
+
+      const nextUser = establishSession(result.user, result.tokens)
+      return { success: true, user: nextUser }
+    },
+    [establishSession]
+  )
+
+  const signUp = useCallback(async ({ name, email, password }) => {
+    if (!name?.trim()) {
+      return { success: false, error: 'Full name is required.' }
     }
-    if (password.length < 6) {
-      return { success: false, error: 'Password must be at least 6 characters.' }
-    }
-    const normalizedEmail = email.trim().toLowerCase()
-    const accounts = loadAccounts()
-    if (accounts[normalizedEmail]) {
-      return { success: false, error: 'An account with this email already exists. Please sign in.' }
-    }
-    const profile = buildDemoUser({
+
+    const emailError = validateEmail(email)
+    if (emailError) return { success: false, error: emailError }
+
+    const passwordError = validatePassword(password)
+    if (passwordError) return { success: false, error: passwordError }
+
+    const result = await registerUser({
       name: name.trim(),
       email: email.trim(),
-      memberSince: new Date().toISOString().slice(0, 7),
-      donationScore: 0,
-      livesSaved: 0,
-      heroRank: 999,
-      totalDonations: 0,
-      donorProfile: { ...DEFAULT_DONOR_PROFILE },
-    })
-    saveAccount(normalizedEmail, {
       password,
-      profile,
     })
-    return { success: true, email: profile.email }
-  }, [])
 
-  const signOut = useCallback(() => {
-    setUser(null)
-    persist(null)
-  }, [persist])
-
-  const syncAccountProfile = useCallback((nextUser) => {
-    const email = nextUser?.email?.trim().toLowerCase()
-    if (!email) return
-    const accounts = loadAccounts()
-    const account = accounts[email]
-    if (account) {
-      saveAccount(email, { ...account, profile: nextUser })
-    }
-  }, [])
-
-  const updateDonorProfile = useCallback((patch) => {
-    setUser((prev) => {
-      if (!prev) return prev
-      const nextUser = {
-        ...prev,
-        donorProfile: { ...prev.donorProfile, ...patch },
-        organDonor: patch.donorTypes?.includes('organ') || patch.organs?.length > 0 || prev.organDonor,
-        emergencyReady: patch.donorTypes?.includes('blood') || prev.emergencyReady,
+    if (!result.success) {
+      if (result.error?.toLowerCase().includes('already exists')) {
+        return { success: false, error: 'An account with this email already exists. Please sign in.' }
       }
-      if (patch.bloodGroup) nextUser.bloodType = patch.bloodGroup
-      if (patch.location) nextUser.location = patch.location
-      if (patch.emergencyContact) nextUser.phone = patch.emergencyContact
-      persist(nextUser)
-      syncAccountProfile(nextUser)
-      return nextUser
-    })
-  }, [persist, syncAccountProfile])
+      return { success: false, error: result.error }
+    }
 
-  const completeDonorRegistration = useCallback((registration) => {
-    updateDonorProfile({
-      ...registration,
-      registered: true,
+    return { success: true, email: result.user.email, message: result.message }
+  }, [])
+
+  const signOut = useCallback(async () => {
+    await logoutUser()
+    clearSession()
+  }, [clearSession])
+
+  const updateDonorProfile = useCallback(
+    (patch) => {
+      setUser((prev) => {
+        if (!prev) return prev
+        const nextUser = {
+          ...prev,
+          donorProfile: { ...prev.donorProfile, ...patch },
+          organDonor: patch.donorTypes?.includes('organ') || patch.organs?.length > 0 || prev.organDonor,
+          emergencyReady: patch.donorTypes?.includes('blood') || prev.emergencyReady,
+        }
+        if (patch.bloodGroup) nextUser.bloodType = patch.bloodGroup
+        if (patch.location) nextUser.location = patch.location
+        if (patch.emergencyContact) nextUser.phone = patch.emergencyContact
+        persist(nextUser)
+        return nextUser
+      })
+    },
+    [persist]
+  )
+
+  const completeDonorRegistration = useCallback(
+    (registration) => {
+      updateDonorProfile({
+        ...registration,
+        registered: true,
+      })
+    },
+    [updateDonorProfile]
+  )
+
+  useEffect(() => {
+    setAuthFailureHandler(() => {
+      clearSession()
     })
-  }, [updateDonorProfile])
+  }, [clearSession])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function restoreSession() {
+      const accessToken = getAccessToken()
+      const refreshToken = getRefreshToken()
+      const stored = loadStoredAuth()
+
+      if (!accessToken && !refreshToken) {
+        if (!cancelled) setIsInitializing(false)
+        return
+      }
+
+      const result = await fetchCurrentUser()
+      if (cancelled) return
+
+      if (result.success) {
+        const nextUser = buildAppUser(result.user, stored?.user)
+        setUser(nextUser)
+        persist(nextUser)
+      } else {
+        clearSession()
+      }
+
+      setIsInitializing(false)
+    }
+
+    restoreSession()
+
+    return () => {
+      cancelled = true
+    }
+  }, [clearSession, persist])
 
   const value = useMemo(
     () => ({
       user,
-      isAuthenticated: Boolean(user),
+      isAuthenticated: Boolean(user) && Boolean(getAccessToken() || getRefreshToken()),
+      isInitializing,
       authModal,
       donorModalOpen,
       openAuth,
@@ -221,6 +292,7 @@ export function AuthProvider({ children }) {
     }),
     [
       user,
+      isInitializing,
       authModal,
       donorModalOpen,
       openAuth,

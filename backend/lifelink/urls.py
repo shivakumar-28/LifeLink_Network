@@ -29,4 +29,6 @@ urlpatterns = [
     path('api/', include('matching.urls')),
 
     path('api/', include('emergency.urls')),
+
+    path('api/', include('accounts.urls')),
 ]

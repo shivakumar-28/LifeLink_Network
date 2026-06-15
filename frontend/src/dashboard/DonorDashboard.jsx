@@ -75,7 +75,11 @@ const profile = donorData
   
   useEffect(() => {
     axios
-      .get(`http://127.0.0.1:8000/api/donors/3/`)
+      .get(`http://127.0.0.1:8000/api/donors/me/`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("lifelink_access_token")}`
+        }
+      })
       .then((res) => {
         setDonorData(res.data)
         console.log(res.data)
@@ -84,14 +88,19 @@ const profile = donorData
   }, [])
 
   useEffect(() => {
+  if (!donorData?.id) return
   axios
-    .get('http://127.0.0.1:8000/api/donation-history/?donor=3')
+    .get(`http://127.0.0.1:8000/api/donation-history/?donor=${donorData.id}`, {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("lifelink_access_token")}`
+      }
+    })
     .then((res) => {
       setHistoryData(res.data)
       console.log("Donation History:", res.data)
     })
     .catch((err) => console.error(err))
-  }, [])
+  }, [donorData?.id])
 
   useEffect(() => {
     if (isAuthenticated) {

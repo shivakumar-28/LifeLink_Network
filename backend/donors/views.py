@@ -1,12 +1,32 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import permission_classes
 from .models import Donor, DonationHistory
 from .serializers import DonorSerializer, DonationHistorySerializer
 from rest_framework import generics
 
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def current_donor(request):
+    """
+    Get the currently logged-in user's donor profile.
+    Returns donor data if exists, or {registered: false} with 404 if not found.
+    """
+    try:
+        donor = Donor.objects.get(user=request.user)
+        serializer = DonorSerializer(donor)
+        return Response(serializer.data)
+    except Donor.DoesNotExist:
+        return Response(
+            {"registered": False},
+            status=404
+        )
+
+
 @api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
 def donor_list(request):
 
     if request.method == 'GET':
@@ -28,7 +48,7 @@ def donor_list(request):
 
         if serializer.is_valid():
 
-            serializer.save()
+            serializer.save(user=request.user)
 
             return Response(serializer.data)
 
