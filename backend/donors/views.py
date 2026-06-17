@@ -42,6 +42,12 @@ def donor_list(request):
 
     elif request.method == 'POST':
 
+        if Donor.objects.filter(user=request.user).exists():
+            return Response(
+                {"detail": "You are already registered as donor"},
+                status=400,
+            )
+
         serializer = DonorSerializer(
             data=request.data
         )

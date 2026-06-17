@@ -44,6 +44,8 @@ class Donor(models.Model):
 
     organs = models.JSONField(default=list)
 
+    state = models.CharField(max_length=100, default='')
+    district = models.CharField(max_length=100, default='')
     city = models.CharField(max_length=100)
 
     created_at = models.DateTimeField(auto_now_add=True)

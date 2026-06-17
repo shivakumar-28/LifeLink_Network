@@ -14,6 +14,7 @@ export function PhoneInput({
   showIcon = true,
   required,
   id,
+  disabled,
   'aria-invalid': ariaInvalid,
 }) {
   const isOrgan = variant === 'organ'
@@ -40,6 +41,7 @@ export function PhoneInput({
         inputMode="numeric"
         autoComplete="tel"
         required={required}
+        disabled={disabled}
         aria-invalid={ariaInvalid ?? (!valid && formatted.length > 4)}
         value={formatted}
         onChange={handleChange}
